@@ -1,0 +1,77 @@
+import matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
+
+# 1. Suppose our aliens weigh ONE sample of 100 apples and ONE sample of 100 oranges
+np.random.seed(42)
+SAMPLE_SIZE = 100
+apple_sample = np.random.normal(loc=188, scale=16, size=SAMPLE_SIZE).round(1)
+orange_sample = np.random.normal(loc=142, scale=14, size=SAMPLE_SIZE).round(1)
+
+apple_mean, apple_sd = np.mean(apple_sample), np.std(apple_sample, ddof=1)
+orange_mean, orange_sd = np.mean(orange_sample), np.std(orange_sample, ddof=1)
+observed_diff = apple_mean - orange_mean
+
+print("--- Observed Single Samples (n = 100 each) ---")
+print(f"Apples:  Mean = {apple_mean:.2f} g | Std Dev = {apple_sd:.2f} g")
+print(f"Oranges: Mean = {orange_mean:.2f} g | Std Dev = {orange_sd:.2f} g")
+print(f"Observed Mean Difference (Apples - Oranges): {observed_diff:.2f} g")
+
+# 2. Efron's Bootstrap: Resample WITH REPLACEMENT from the existing 100 data points
+n_boot = 2000
+boot_apple_means = np.empty(n_boot)
+boot_orange_means = np.empty(n_boot)
+boot_diffs = np.empty(n_boot)
+
+rng = np.random.default_rng(123)
+for i in range(n_boot):
+  b_apples = rng.choice(apple_sample, size=SAMPLE_SIZE, replace=True)
+  b_oranges = rng.choice(orange_sample, size=SAMPLE_SIZE, replace=True)
+
+  m_a = np.mean(b_apples)
+  m_o = np.mean(b_oranges)
+
+  boot_apple_means[i] = m_a
+  boot_orange_means[i] = m_o
+  boot_diffs[i] = m_a - m_o
+
+ci_low, ci_high = np.percentile(boot_diffs, [2.5, 97.5])
+se_diff = np.std(boot_diffs, ddof=1)
+
+print("\n--- Bootstrap Results (2,000 Resamples With Replacement) ---")
+print(f"Bootstrap Mean Diff: {np.mean(boot_diffs):.2f} g | SE of Diff: {se_diff:.2f} g")
+print(f"95% Bootstrap CI for (Apple Mean - Orange Mean): [{ci_low:.2f} g, {ci_high:.2f} g]")
+
+if ci_low > 0 or ci_high < 0:
+  print("Conclusion: 0 g is outside the 95% bootstrap CI — apples and oranges differ beyond sampling noise.")
+else:
+  print("Conclusion: 0 g is inside the 95% bootstrap CI — difference could be sampling noise.")
+
+# 3. Plot bootstrap mean distributions and the difference distribution
+plt.figure(figsize=(14, 5), dpi=120)
+
+plt.subplot(1, 2, 1)
+sns.histplot(boot_apple_means, kde=True, color="#e57373", bins=30, label="Bootstrap Apple Means")
+sns.histplot(boot_orange_means, kde=True, color="#ffb74d", bins=30, label="Bootstrap Orange Means")
+plt.axvline(apple_mean, color="#b71c1c", linestyle="--", linewidth=1.5)
+plt.axvline(orange_mean, color="#e65100", linestyle="--", linewidth=1.5)
+plt.title("Bootstrap Distributions of Sample Means (n=100)", fontsize=12, fontweight="bold")
+plt.xlabel("Sample Mean Mass (g)")
+plt.ylabel("Frequency")
+plt.legend()
+plt.grid(axis="y", linestyle="--", alpha=0.5)
+
+plt.subplot(1, 2, 2)
+sns.histplot(boot_diffs, kde=True, color="#4db6ac", bins=30)
+plt.axvline(observed_diff, color="#004d40", linestyle="--", linewidth=1.5, label=f"Observed Diff ({observed_diff:.1f} g)")
+plt.axvline(ci_low, color="#d32f2f", linestyle=":", linewidth=1.5, label=f"95% CI [{ci_low:.1f}, {ci_high:.1f}]")
+plt.axvline(ci_high, color="#d32f2f", linestyle=":", linewidth=1.5)
+plt.axvline(0, color="black", linestyle="-", linewidth=1.2, label="No Difference (0 g)")
+plt.title("Bootstrap Distribution of Mean Difference (Apples - Oranges)", fontsize=12, fontweight="bold")
+plt.xlabel("Difference in Mean Mass (g)")
+plt.ylabel("Frequency")
+plt.legend()
+plt.grid(axis="y", linestyle="--", alpha=0.5)
+
+plt.tight_layout()
+plt.show()
